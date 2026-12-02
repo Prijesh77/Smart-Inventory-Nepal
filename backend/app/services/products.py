@@ -29,7 +29,8 @@ def to_out(product: Product, on_hand: int | None) -> ProductOut:
         department=product.department, supplier=product.supplier, shelf=product.shelf, unit_price=product.unit_price,
         unit_cost=product.unit_cost, lead_time_days=product.lead_time_days,
         effective_lead_time_days=product.effective_lead_time_days, min_order_qty=product.min_order_qty,
-        pack_size=product.pack_size, demand_class=product.demand_class, is_active=product.is_active,
+        pack_size=product.pack_size, demand_class=product.demand_class, tracks_expiry=product.tracks_expiry,
+        is_active=product.is_active,
         on_hand=on_hand or 0, created_at=product.created_at, updated_at=product.updated_at,
     )
 

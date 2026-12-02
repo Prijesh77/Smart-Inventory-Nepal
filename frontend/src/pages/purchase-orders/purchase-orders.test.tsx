@@ -18,12 +18,12 @@ function order(overrides: Partial<PurchaseOrder> = {}): PurchaseOrder {
     id: 1, po_number: "PO-000001", supplier_id: 4, supplier_code: "SUP_D", supplier_name: "Supplier D", status: "draft",
     expected_date: "2016-06-02", submitted_at: null, received_at: null, notes: null, created_at: "2026-10-29T12:00:00Z",
     lines: [
-      { id: 11, product_id: 50, sku: "HOBBIES_2_147", name: "Hobbies 2 - Item 147", shelf_code: "B-2", shelf_name: "Aisle B", quantity_ordered: 12, quantity_received: 0,
+      { id: 11, product_id: 50, sku: "HOBBIES_2_147", name: "Hobbies 2 - Item 147", shelf_code: "B-2", shelf_name: "Aisle B", tracks_expiry: false, quantity_ordered: 12, quantity_received: 0,
         quantity_outstanding: 12, unit_cost: "1.50", line_total: "18.00", recommendation_id: 101 },
-      { id: 12, product_id: 51, sku: "HOBBIES_2_148", name: "Hobbies 2 - Item 148", shelf_code: null, shelf_name: null, quantity_ordered: 6, quantity_received: 0,
+      { id: 12, product_id: 51, sku: "HOBBIES_2_148", name: "Hobbies 2 - Item 148", shelf_code: null, shelf_name: null, tracks_expiry: false, quantity_ordered: 6, quantity_received: 0,
         quantity_outstanding: 6, unit_cost: "2.00", line_total: "12.00", recommendation_id: null },
     ],
-    total_units: 18, total_cost: "30.00", note: "Orders are only recorded in this app; nothing is sent to suppliers.",
+    total_units: 18, total_cost: "30.00", note: "The app never sends an order by itself; download the PDF or send it on WhatsApp from the order page.",
     ...overrides,
   };
 }
@@ -61,7 +61,7 @@ describe("PurchaseOrdersPage", () => {
     const row = (await screen.findByRole("link", { name: "PO-000001" })).closest("tr")!;
     expect(within(row).getByText("Draft")).toBeInTheDocument();
     expect(within(row).getByText("Rs 30.00")).toBeInTheDocument();
-    expect(screen.getByText(/Nothing is ever sent to a supplier/)).toBeInTheDocument();
+    expect(screen.getByText(/never sends an order by itself/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Order status"), "submitted");
     await waitFor(() => expect(calls.at(-1)!.url).toContain("status=submitted"));
   });
@@ -117,7 +117,7 @@ describe("PurchaseOrderDetailPage", () => {
       "POST /purchase-orders/1/submit": () => ({ body: order({ status: "submitted", submitted_at: "2026-10-29T13:00:00Z" }) }),
     });
     await userEvent.click(await screen.findByRole("button", { name: "Submit order" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Nothing was sent to the supplier");
+    expect(await screen.findByRole("status")).toHaveTextContent("Send on WhatsApp");
     expect(screen.getByText("Submitted", { selector: "span" })).toBeInTheDocument();     // the status badge
     expect(screen.getByRole("button", { name: "Receive delivery" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit draft" })).not.toBeInTheDocument();

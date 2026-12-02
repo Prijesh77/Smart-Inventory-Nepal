@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -23,6 +23,17 @@ class StockItem(BaseModel):
     stock_status: Literal["out_of_stock", "low", "ok", "no_recent_demand"] = Field(
         description="low = position will not cover the supplier lead time at the recent sales rate")
     updated_at: datetime | None
+
+
+class ExpiryBatchOut(BaseModel):
+    batch_id: int
+    product_id: int
+    sku: str
+    name: str
+    shelf_code: str | None
+    expiry_date: date
+    days_left: int = Field(description="Negative = already expired")
+    quantity_remaining: int
 
 
 class AdjustmentIn(BaseModel):

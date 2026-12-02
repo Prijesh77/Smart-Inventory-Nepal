@@ -13,11 +13,12 @@ import { useReference } from "../../hooks/useReference";
 import { fmtInt } from "../../lib/format";
 import { AdjustmentForm } from "./AdjustmentForm";
 import { AlertsList } from "./AlertsList";
+import { ExpiryList } from "../../components/ExpiryList";
 import { MovementsTable } from "./MovementsTable";
 import { StockTable } from "./StockTable";
 import { t } from "../../lib/i18n";
 
-type Tab = "stock" | "alerts" | "movements";
+type Tab = "stock" | "alerts" | "expiry" | "movements";
 
 export function InventoryPage() {
   const { can } = useAuth();
@@ -56,6 +57,7 @@ export function InventoryPage() {
         <Tabs label={t("Inventory views")} selected={tab} onSelect={selectTab} tabs={[
           { id: "stock", label: t("Stock levels") },
           { id: "alerts", label: t("Low-stock alerts"), count: alerts.data?.length },
+          { id: "expiry", label: t("Expiring soon") },
           { id: "movements", label: t("Movement history") },
         ]} />
         {tab === "stock" && (
@@ -70,6 +72,11 @@ export function InventoryPage() {
             {alerts.error && <ErrorMessage message={alerts.error} onRetry={alerts.reload} />}
             {alerts.loading && !alerts.data && <Skeleton label={t("Loading alerts…")} />}
             {alerts.data && <AlertsList alerts={alerts.data} canAdjust={canAdjust} onAdjust={setAdjusting} />}
+          </TabPanel>
+        )}
+        {tab === "expiry" && (
+          <TabPanel id="expiry">
+            <ExpiryList canWriteOff={canAdjust} onChanged={() => setRefreshKey((k) => k + 1)} />
           </TabPanel>
         )}
         {tab === "movements" && (

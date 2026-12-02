@@ -33,6 +33,7 @@ class Supplier(ShopOwned, TimestampMixin, Base):
     lead_time_days: Mapped[int]
     lead_time_sd_days: Mapped[Decimal] = mapped_column(Numeric(6, 2), default=Decimal("0"))
     contact_email: Mapped[str | None] = mapped_column(String(254))
+    phone: Mapped[str | None] = mapped_column(String(30))     # for sending orders on WhatsApp
 
 
 class Shelf(ShopOwned, TimestampMixin, Base):
@@ -71,6 +72,7 @@ class Product(ShopOwned, TimestampMixin, Base):
     min_order_qty: Mapped[int] = mapped_column(default=1)
     pack_size: Mapped[int] = mapped_column(default=1)
     demand_class: Mapped[str | None] = mapped_column(String(30))
+    tracks_expiry: Mapped[bool] = mapped_column(default=False, server_default="0")   # dairy, bread, biscuits...
     is_active: Mapped[bool] = mapped_column(default=True)
 
     category: Mapped[Category] = relationship()

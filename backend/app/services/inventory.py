@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.models import (
     Category, DailySales, InventoryBalance, InventoryTransaction, Product, PurchaseOrder, PurchaseOrderItem,
-    Supplier, User,
+    Shelf, StockBatch, Supplier, User,
 )
 from app.models.enums import PurchaseOrderStatus, TransactionType
 
@@ -44,7 +44,8 @@ class StockWouldGoNegative(ConflictError):
 
 def apply_movement(
     db: Session, *, product_id: int, quantity: int, txn_type: TransactionType, reason: str | None,
-    user: User | None, purchase_order_id: int | None = None,
+    user: User | None, purchase_order_id: int | None = None, expiry_date: date | None = None,
+    batch_id: int | None = None,
 ) -> InventoryTransaction:
     """Change on-hand stock by `quantity` (+ in / - out) and record why.
 
@@ -68,11 +69,70 @@ def apply_movement(
         raise StockWouldGoNegative(
             f"{name}: only {balance.on_hand} units on hand; removing {-quantity} would make stock negative")
     balance.on_hand = new_on_hand
+    if quantity > 0 and expiry_date is not None:
+        db.add(StockBatch(product_id=product_id, expiry_date=expiry_date, quantity_received=quantity,
+                          quantity_remaining=quantity, purchase_order_id=purchase_order_id))
+    elif quantity < 0:
+        _use_batches(db, product_id, -quantity, first=batch_id)
     txn = InventoryTransaction(product_id=product_id, txn_type=txn_type, quantity=quantity,
                                balance_after=new_on_hand, reason=reason, purchase_order_id=purchase_order_id,
                                created_by=user.id if user else None)
     db.add(txn)
     db.flush()
+    return txn
+
+
+def _use_batches(db: Session, product_id: int, units: int, first: int | None = None) -> None:
+    """Take `units` out of the product's batches, the one expiring first first (FEFO); `first` is used before others."""
+    batches = list(db.scalars(select(StockBatch).where(StockBatch.product_id == product_id,
+                                                       StockBatch.quantity_remaining > 0)
+                              .order_by(StockBatch.expiry_date, StockBatch.id).with_for_update()))
+    batches.sort(key=lambda b: b.id != first)          # stable: keeps FEFO order for the rest
+    for batch in batches:
+        if units <= 0:
+            break
+        take = min(units, batch.quantity_remaining)
+        batch.quantity_remaining -= take
+        units -= take
+
+
+def expiring(db: Session, within_days: int) -> list[dict]:
+    """Batches with units left that expire within `within_days` days (or have expired), soonest first."""
+    today = date.today()
+    rows = db.execute(
+        select(StockBatch, Product.sku, Product.name, Shelf.code.label("shelf_code"))
+        .join(Product, Product.id == StockBatch.product_id)
+        .outerjoin(Shelf, Shelf.id == Product.shelf_id)
+        .where(StockBatch.quantity_remaining > 0, Product.is_active.is_(True),
+               StockBatch.expiry_date <= today + timedelta(days=within_days))
+        .order_by(StockBatch.expiry_date, Product.sku)).all()
+    return [{"batch_id": b.id, "product_id": b.product_id, "sku": sku, "name": name, "shelf_code": shelf_code,
+             "expiry_date": b.expiry_date, "days_left": (b.expiry_date - today).days,
+             "quantity_remaining": b.quantity_remaining} for b, sku, name, shelf_code in rows]
+
+
+def write_off_batch(db: Session, batch_id: int, user: User) -> InventoryTransaction:
+    """Take an expired (or spoiled) batch out of stock, with the reason recorded."""
+    batch = db.get(StockBatch, batch_id)
+    if batch is None:
+        raise NotFoundError(f"Batch {batch_id} not found")
+    if batch.quantity_remaining == 0:
+        raise ConflictError("This batch has no units left")
+    on_hand = db.scalar(select(InventoryBalance.on_hand).where(InventoryBalance.product_id == batch.product_id)) or 0
+    units = min(batch.quantity_remaining, on_hand)
+    if units == 0:                                    # stock was already counted out another way
+        batch.quantity_remaining = 0
+        db.commit()
+        raise ConflictError("No units of this product are on hand; the batch has been cleared")
+    try:
+        txn = apply_movement(db, product_id=batch.product_id, quantity=-units, txn_type=TransactionType.ADJUSTMENT,
+                             reason=f"Expired stock written off (expiry {batch.expiry_date})", user=user,
+                             batch_id=batch.id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    db.refresh(txn)
     return txn
 
 

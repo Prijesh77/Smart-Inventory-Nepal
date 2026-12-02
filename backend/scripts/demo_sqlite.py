@@ -80,14 +80,20 @@ def upgrade() -> None:
 
     engine = get_engine()
     Base.metadata.create_all(engine)                       # adds new tables only
-    if "shelf_id" not in {c["name"] for c in inspect(engine).get_columns("products")}:
-        with engine.begin() as conn:
+    columns = {c["name"] for c in inspect(engine).get_columns("products")}
+    supplier_columns = {c["name"] for c in inspect(engine).get_columns("suppliers")}
+    with engine.begin() as conn:
+        if "shelf_id" not in columns:
             conn.execute(text("ALTER TABLE products ADD COLUMN shelf_id INTEGER REFERENCES shelves(id) ON DELETE SET NULL"))
+        if "tracks_expiry" not in columns:
+            conn.execute(text("ALTER TABLE products ADD COLUMN tracks_expiry BOOLEAN NOT NULL DEFAULT 0"))
+        if "phone" not in supplier_columns:
+            conn.execute(text("ALTER TABLE suppliers ADD COLUMN phone VARCHAR(30)"))
     with Session(engine) as plain:
         demo_shops = list(plain.scalars(select(Shop.id).where(Shop.is_demo.is_(True))))
     for shop_id in demo_shops:
         with Session(engine, info={SHOP_KEY: shop_id}) as session:
-            if demo_shop.add_shelves(session):
+            if demo_shop.add_shelves(session) + demo_shop.add_expiry_batches(session):
                 session.commit()
 
 

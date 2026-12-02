@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.models.enums import PurchaseOrderStatus
 
-PO_NOTE = "Orders are only recorded in this app; nothing is sent to suppliers."
+PO_NOTE = "The app never sends an order by itself; download the PDF or send it on WhatsApp from the order page."
 
 
 class LineIn(BaseModel):
@@ -39,6 +39,7 @@ class FromRecommendationsIn(BaseModel):
 class ReceiveLine(BaseModel):
     item_id: int
     quantity: int = Field(gt=0)
+    expiry_date: date | None = Field(default=None, description="For products that track expiry: the date on the pack")
 
 
 class ReceiveIn(BaseModel):
@@ -52,6 +53,7 @@ class LineOut(BaseModel):
     name: str
     shelf_code: str | None = Field(default=None, description="Where the product is kept, for putting the delivery away")
     shelf_name: str | None = None
+    tracks_expiry: bool = False
     quantity_ordered: int
     quantity_received: int
     quantity_outstanding: int

@@ -9,7 +9,7 @@ from app.api.deps import DbSession, require_roles
 from app.models import User
 from app.models.enums import TransactionType, UserRole
 from app.schemas.common import Page
-from app.schemas.inventory import AdjustmentIn, StockItem, TransactionOut
+from app.schemas.inventory import AdjustmentIn, ExpiryBatchOut, StockItem, TransactionOut
 from app.services import inventory as service
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
@@ -51,6 +51,20 @@ def list_transactions(
     items, total = service.list_transactions(db, page=page, page_size=page_size, product_id=product_id,
                                              txn_type=txn_type, start=start, end=end)
     return Page.build([TransactionOut(**i) for i in items], total, page, page_size)
+
+
+@router.get("/expiry", response_model=list[ExpiryBatchOut],
+            summary="Stock that expires within the next N days (default 14), or has expired, soonest first")
+def expiring_stock(db: DbSession, within_days: int = Query(14, ge=0, le=365)) -> list[ExpiryBatchOut]:
+    return [ExpiryBatchOut(**row) for row in service.expiring(db, within_days)]
+
+
+@router.post("/expiry/{batch_id}/write-off", response_model=TransactionOut, status_code=status.HTTP_201_CREATED,
+             summary="Take an expired batch out of stock, with the reason logged (manager or admin)")
+def write_off(batch_id: int, db: DbSession, user: Manager) -> TransactionOut:
+    txn = service.write_off_batch(db, batch_id, user)
+    items, _ = service.list_transactions(db, page=1, page_size=1, product_id=txn.product_id)
+    return TransactionOut(**items[0])
 
 
 @router.get("/{product_id}", response_model=StockItem, summary="Current stock for one product")

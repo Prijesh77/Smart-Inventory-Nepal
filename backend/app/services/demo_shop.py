@@ -29,7 +29,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from app.models import (
-    CalendarDay, Category, DailySales, InventoryBalance, InventoryTransaction, Product, Shelf, Supplier,
+    CalendarDay, Category, DailySales, InventoryBalance, InventoryTransaction, Product, Shelf, StockBatch, Supplier,
 )
 from app.models.enums import TransactionType
 from ml.calendar.festivals import festivals
@@ -261,6 +261,33 @@ def money(value: float) -> Decimal:
 OPENING_REASON = "Opening balance: DEMO synthetic stock"
 
 
+# Perishable products: their stock is split into two batches, expiring this many days from today. One milk batch
+# has already expired, so the alerts and the write-off can be tried at once.
+EXPIRY_BATCHES = {
+    "MILK-500ML": (-1, 3), "CURD-1KG": (2, 12), "BISCUIT-GLUCOSE": (5, 60), "BISCUIT-CREAM": (20, 90),
+    "CHOCOLATE-40G": (25, 120), "JUICE-1L": (8, 45),
+}
+
+
+def add_expiry_batches(session: Session, today: date | None = None) -> int:
+    """Mark the demo shop's perishable products as tracking expiry and give their stock batches. Returns batches added."""
+    if session.scalar(select(StockBatch.id).limit(1)) is not None:
+        return 0
+    today = today or date.today()
+    added = 0
+    for product in session.scalars(select(Product).where(Product.sku.in_(list(EXPIRY_BATCHES)))):
+        product.tracks_expiry = True
+        on_hand = session.scalar(select(InventoryBalance.on_hand).where(InventoryBalance.product_id == product.id)) or 0
+        first = on_hand // 3
+        for units, days in [(first, EXPIRY_BATCHES[product.sku][0]), (on_hand - first, EXPIRY_BATCHES[product.sku][1])]:
+            if units > 0:
+                session.add(StockBatch(product_id=product.id, expiry_date=today + timedelta(days=days),
+                                       quantity_received=units, quantity_remaining=units))
+                added += 1
+    session.flush()
+    return added
+
+
 def add_shelves(session: Session) -> int:
     """Give the current demo shop its shelves and put each product on its category's shelf. Returns shelves added."""
     if session.scalar(select(Shelf.id).limit(1)) is not None:
@@ -317,6 +344,7 @@ def load(session: Session, data: DemoShopData, name: str = DEMO_SHOP_NAME) -> di
                                              quantity=qty, balance_after=qty, reason=OPENING_REASON))
 
     session.flush()
+    add_expiry_batches(session)
     return {"shop_id": shop.id, "categories": len(categories), "suppliers": len(suppliers), "products": len(products),
             "daily_sales": len(rows), "calendar_days_added": len(new_days),
             "products_with_stock": sum(q > 0 for q in data.opening_stock.values())}

@@ -18,6 +18,7 @@ interface FormValues {
   lead_time_days: string;
   min_order_qty: string;
   pack_size: string;
+  tracks_expiry: boolean;
   is_active: boolean;
 }
 
@@ -59,6 +60,7 @@ export function toInput(v: FormValues, isNew: boolean): ProductInput {
     lead_time_days: v.lead_time_days.trim() ? Number(v.lead_time_days) : null,
     min_order_qty: Number(v.min_order_qty),
     pack_size: Number(v.pack_size),
+    tracks_expiry: v.tracks_expiry,
   };
 }
 
@@ -68,7 +70,7 @@ function initialValues(p?: Product): FormValues {
     supplier_id: p?.supplier ? String(p.supplier.id) : "", shelf_id: p?.shelf ? String(p.shelf.id) : "",
     unit_price: String(p?.unit_price ?? ""),
     unit_cost: String(p?.unit_cost ?? ""), lead_time_days: p?.lead_time_days ? String(p.lead_time_days) : "",
-    min_order_qty: String(p?.min_order_qty ?? 1), pack_size: String(p?.pack_size ?? 1), is_active: p?.is_active ?? true,
+    min_order_qty: String(p?.min_order_qty ?? 1), pack_size: String(p?.pack_size ?? 1), tracks_expiry: p?.tracks_expiry ?? false, is_active: p?.is_active ?? true,
   };
 }
 
@@ -150,6 +152,14 @@ export function ProductForm({ product, categories, suppliers, shelves = [], onSa
         <TextField id="pack" label={t("Pack size")} inputMode="numeric" value={values.pack_size}
                    onChange={set("pack_size")} error={errors.pack_size} hint={t("Orders are rounded up to whole packs")} />
       </div>
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input type="checkbox" className="mt-0.5" checked={values.tracks_expiry}
+               onChange={(e) => setValues((v) => ({ ...v, tracks_expiry: e.target.checked }))} />
+        <span>
+          {t("Track expiry dates")}
+          <span className="block text-xs text-slate-500">{t("For dairy, bread, biscuits and other items that expire. The date is asked for when a delivery arrives.")}</span>
+        </span>
+      </label>
       {!isNew && (
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={values.is_active}

@@ -226,6 +226,7 @@ export interface PurchaseOrderLine {
   name: string;
   shelf_code: string | null;
   shelf_name: string | null;
+  tracks_expiry: boolean;
   quantity_ordered: number;
   quantity_received: number;
   quantity_outstanding: number;
@@ -361,9 +362,22 @@ export interface Supplier {
   lead_time_days: number;
   lead_time_sd_days: string;
   contact_email: string | null;
+  phone: string | null;
 }
 
 export type DemandClass = "smooth" | "erratic" | "intermittent" | "lumpy";
+
+/** Units of a product that expire on the same day (GET /inventory/expiry). */
+export interface ExpiryBatch {
+  batch_id: number;
+  product_id: number;
+  sku: string;
+  name: string;
+  shelf_code: string | null;
+  expiry_date: string;
+  days_left: number;          // negative = already expired
+  quantity_remaining: number;
+}
 
 /** A place in the shop where products are kept (GET /shelves). */
 export interface ShelfRef {
@@ -392,6 +406,7 @@ export interface Product {
   min_order_qty: number;
   pack_size: number;
   demand_class: DemandClass | null;
+  tracks_expiry: boolean;
   is_active: boolean;
   on_hand: number;
   created_at: string;
@@ -411,6 +426,7 @@ export interface ProductInput {
   lead_time_days: number | null;
   min_order_qty: number;
   pack_size: number;
+  tracks_expiry: boolean;
   is_active?: boolean;
 }
 

@@ -183,10 +183,13 @@ def receive(db: Session, po_id: int, lines: list[dict], user: User) -> PurchaseO
             remaining = item.quantity_ordered - item.quantity_received
             if line["quantity"] > remaining:
                 raise ConflictError(f"Line {item.id}: only {remaining} units still expected")
+            expiry = line.get("expiry_date")
+            if expiry is not None and expiry < date.today():
+                raise AppError(f"Line {item.id}: the expiry date {expiry} has already passed")
             item.quantity_received += line["quantity"]
             apply_movement(db, product_id=item.product_id, quantity=line["quantity"],
                            txn_type=TransactionType.RECEIPT, reason=f"Received on {po.po_number}",
-                           user=user, purchase_order_id=po.id)
+                           user=user, purchase_order_id=po.id, expiry_date=expiry)
         complete = all(i.quantity_received == i.quantity_ordered for i in po.items)
         po.status = Status.RECEIVED if complete else Status.PARTIALLY_RECEIVED
         if complete:

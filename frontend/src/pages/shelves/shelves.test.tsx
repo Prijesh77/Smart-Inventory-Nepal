@@ -17,7 +17,7 @@ function product(id: number, sku: string, name: string, onHand: number, shelf: S
     id, sku, name, category: { id: 1, code: "GRAINS", name: "Rice, dal & flour" }, department: null, supplier: null,
     shelf: shelf && { id: shelf.id, code: shelf.code, name: shelf.name, area: shelf.area },
     unit_price: "100.00", unit_cost: "90.00", lead_time_days: null, effective_lead_time_days: 3, min_order_qty: 1,
-    pack_size: 1, demand_class: null, is_active: true, on_hand: onHand, created_at: "2026-11-01T00:00:00Z",
+    pack_size: 1, demand_class: null, tracks_expiry: false, is_active: true, on_hand: onHand, created_at: "2026-11-01T00:00:00Z",
     updated_at: "2026-11-01T00:00:00Z",
   };
 }
