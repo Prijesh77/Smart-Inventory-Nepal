@@ -45,7 +45,7 @@ def test_manual_draft_uses_product_cost_and_numbers_orders(client):
     assert po["po_number"] == f"PO-{po['id']:06d}" and po["status"] == "draft"
     assert [(line["sku"], line["line_total"]) for line in po["lines"]] == [("FOODS_1_001", "6.00"), ("HOBBIES_1_001", "2.50")]
     assert po["total_units"] == 14 and po["total_cost"] == "8.50"
-    assert "nothing is sent to suppliers" in po["note"]
+    assert "never sends an order by itself" in po["note"]
 
 
 @pytest.mark.parametrize("lines, expected", [

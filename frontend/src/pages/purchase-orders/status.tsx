@@ -14,4 +14,4 @@ export function PoStatusBadge({ status }: { status: PurchaseOrderStatus }) {
   return <Badge tone={PO_STATUS[status].tone}>{t(PO_STATUS[status].label)}</Badge>;
 }
 
-export const NOT_SENT_NOTE = "Orders are only recorded in this app. Nothing is ever sent to a supplier.";
+export const NOT_SENT_NOTE = "The app never sends an order by itself. Use Download PDF or Send on WhatsApp on the order to send it yourself.";

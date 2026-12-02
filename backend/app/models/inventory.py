@@ -6,9 +6,9 @@ with a new transaction row, inside one database transaction.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, BigIntId, ShopOwned, string_enum
@@ -47,3 +47,28 @@ class InventoryTransaction(ShopOwned, Base):
     purchase_order_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_orders.id"))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class StockBatch(ShopOwned, Base):
+    """Units of one product that arrived together and expire on the same day (dairy, bread, biscuits...).
+
+    Only kept for products with tracks_expiry. Sales and other stock taken out use up the batch that
+    expires first (FEFO). Stock from before batches were recorded has no batch, so the batches can hold
+    fewer units than the shop has on hand, never more.
+    """
+
+    __tablename__ = "stock_batches"
+    __table_args__ = (
+        CheckConstraint("quantity_received > 0", name="received_positive"),
+        CheckConstraint("quantity_remaining >= 0 AND quantity_remaining <= quantity_received", name="remaining_in_range"),
+        Index("ix_stock_batches_product_expiry", "product_id", "expiry_date"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
+    expiry_date: Mapped[date] = mapped_column(Date, index=True)
+    quantity_received: Mapped[int]
+    quantity_remaining: Mapped[int]
+    purchase_order_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_orders.id"))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+

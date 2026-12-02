@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { api, ApiError } from "../../api/client";
+import { api, ApiError, downloadFile } from "../../api/client";
 import type { PurchaseOrder } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Dialog } from "../../components/Dialog";
@@ -13,10 +13,11 @@ import { OrderForm } from "./OrderForm";
 import { ReceiveForm } from "./ReceiveForm";
 import { NOT_SENT_NOTE, PoStatusBadge } from "./status";
 import { t } from "../../lib/i18n";
+import { whatsAppLink } from "../../lib/whatsapp";
 
 export function PurchaseOrderDetailPage() {
   const { id } = useParams();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const canAct = can("admin", "manager");
   const reference = useReference();
   const { data, error, loading, reload } = useApi((signal) => api.get<PurchaseOrder>(`/purchase-orders/${id}`, undefined, signal), [id]);
@@ -44,6 +45,15 @@ export function PurchaseOrderDetailPage() {
     }
   }
 
+  async function downloadPdf() {
+    try {
+      await downloadFile(`/purchase-orders/${po!.id}/pdf`, `${po!.po_number}.pdf`);
+    } catch (err) {
+      setMessage({ kind: "error", text: err instanceof ApiError ? err.message : t("Could not download the PDF") });
+    }
+  }
+
+  const supplier = reference.data?.suppliers.find((s) => s.id === po.supplier_id);
   const received = po.lines.reduce((s, l) => s + l.quantity_received, 0);
   const canReceive = po.status === "submitted" || po.status === "partially_received";
   const canCancel = (po.status === "draft" || po.status === "submitted") && received === 0;
@@ -59,7 +69,7 @@ export function PurchaseOrderDetailPage() {
             <>
               {po.status === "draft" && <Button variant="secondary" onClick={() => setDialog("edit")}>{t("Edit draft")}</Button>}
               {po.status === "draft" && (
-                <Button disabled={busy} onClick={() => action("submit", t("Order marked as submitted. It now counts as stock on order. Nothing was sent to the supplier."))}>
+                <Button disabled={busy} onClick={() => action("submit", t("Order marked as submitted. It now counts as stock on order. To send it, use Download PDF or Send on WhatsApp."))}>
                   {t("Submit order")}
                 </Button>
               )}
@@ -69,6 +79,20 @@ export function PurchaseOrderDetailPage() {
           )}
         />
       </div>
+      {po.status !== "cancelled" && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+          <span className="font-medium text-slate-700">{t("Send to the supplier:")}</span>
+          <Button variant="secondary" onClick={downloadPdf}>{t("Download PDF")}</Button>
+          <a href={whatsAppLink(po, user?.shop?.name ?? "", supplier?.phone)} target="_blank" rel="noopener noreferrer"
+             className="inline-flex items-center rounded-md bg-emerald-600 px-3 py-2 font-medium text-white hover:bg-emerald-700">
+            {t("Send on WhatsApp")}
+          </a>
+          <span className="text-xs text-slate-500">
+            {supplier?.phone ? t("Opens WhatsApp with the order ready to {phone}; you press send.", { phone: supplier.phone })
+              : t("No phone saved for this supplier: WhatsApp asks which chat to use. Add it in Settings.")}
+          </span>
+        </div>
+      )}
       {message && (message.kind === "error"
         ? <div className="mb-4"><ErrorMessage message={message.text} /></div>
         : <Notice className="mb-4">{message.text}</Notice>)}

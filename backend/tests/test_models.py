@@ -30,7 +30,7 @@ def make_product(db, sku: str = "FOODS_3_001", **overrides) -> Product:
 
 
 def test_all_tables_created():
-    assert len(Base.metadata.tables) == 19       # 18 at the start, + shops, - simulation_runs, + shelves
+    assert len(Base.metadata.tables) == 20       # 18 at the start, + shops, - simulation_runs, + shelves, + stock_batches
 
 
 def test_duplicate_sku_rejected(db):

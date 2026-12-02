@@ -83,7 +83,7 @@ test("manager: forecast -> recommendations -> approve -> order -> receive -> sto
   // 5. Submit and receive the full delivery
   await page.goto(orderUrl);
   await page.getByRole("button", { name: "Submit order" }).click();
-  await expect(page.getByRole("status")).toContainText("Nothing was sent to the supplier");
+  await expect(page.getByRole("status")).toContainText("Send on WhatsApp");
   await page.getByRole("button", { name: "Receive delivery" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Book delivery" }).click();
   await expect(page.getByRole("status")).toContainText("fully received");

@@ -11,8 +11,9 @@ import { t } from "../../lib/i18n";
 const CODE = /^[A-Za-z0-9_-]+$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-interface SupplierValues { code: string; name: string; lead_time_days: string; contact_email: string }
-const EMPTY_SUPPLIER: SupplierValues = { code: "", name: "", lead_time_days: "", contact_email: "" };
+interface SupplierValues { code: string; name: string; lead_time_days: string; contact_email: string; phone: string }
+const EMPTY_SUPPLIER: SupplierValues = { code: "", name: "", lead_time_days: "", contact_email: "", phone: "" };
+const PHONE = /^\+?[0-9 ()-]{7,30}$/;
 
 export function validateSupplier(v: SupplierValues): Partial<Record<keyof SupplierValues, string>> {
   const e: Partial<Record<keyof SupplierValues, string>> = {};
@@ -22,6 +23,7 @@ export function validateSupplier(v: SupplierValues): Partial<Record<keyof Suppli
   const days = Number(v.lead_time_days);
   if (!/^\d+$/.test(v.lead_time_days.trim()) || days < 1 || days > 365) e.lead_time_days = "Whole days, 1 to 365";
   if (v.contact_email.trim() && !EMAIL.test(v.contact_email.trim())) e.contact_email = "Not an email address";
+  if (v.phone.trim() && !PHONE.test(v.phone.trim())) e.phone = t("Digits only, e.g. 9841234567");
   return e;
 }
 
@@ -57,7 +59,7 @@ export function CatalogSetup({ canEdit, version }: { canEdit: boolean; version: 
     setSupplierErrors(errors);
     if (Object.keys(errors).length) return;
     const body = { code: supplier.code.trim(), name: supplier.name.trim(), lead_time_days: Number(supplier.lead_time_days),
-      contact_email: supplier.contact_email.trim() || null };
+      contact_email: supplier.contact_email.trim() || null, phone: supplier.phone.trim() || null };
     if (await save(() => api.post<Supplier>("/suppliers", body), (s) => `Supplier ${s.code} added.`)) setSupplier(EMPTY_SUPPLIER);
   }
 
@@ -88,12 +90,13 @@ export function CatalogSetup({ canEdit, version }: { canEdit: boolean; version: 
               <table className="min-w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr><th scope="col" className="py-1 pr-3 font-medium">{t("Code")}</th><th scope="col" className="py-1 pr-3 font-medium">{t("Name")}</th>
-                    <th scope="col" className="py-1 pr-3 text-right font-medium">{t("Lead time")}</th><th scope="col" className="py-1 font-medium">{t("Email")}</th></tr>
+                    <th scope="col" className="py-1 pr-3 text-right font-medium">{t("Lead time")}</th><th scope="col" className="py-1 pr-3 font-medium">{t("Email")}</th><th scope="col" className="py-1 font-medium">{t("WhatsApp")}</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.suppliers.map((s) => (
                     <tr key={s.id}><td className="py-1 pr-3 font-mono text-xs">{s.code}</td><td className="py-1 pr-3">{s.name}</td>
-                      <td className="py-1 pr-3 text-right tabular-nums">{s.lead_time_days} days</td><td className="py-1 text-slate-500">{s.contact_email ?? "—"}</td></tr>
+                      <td className="py-1 pr-3 text-right tabular-nums">{s.lead_time_days} days</td><td className="py-1 pr-3 text-slate-500">{s.contact_email ?? "—"}</td>
+                      <td className="py-1"><PhoneCell supplier={s} canEdit={canEdit} onSaved={reload} /></td></tr>
                   ))}
                 </tbody>
               </table>
@@ -101,11 +104,12 @@ export function CatalogSetup({ canEdit, version }: { canEdit: boolean; version: 
           )}
         {canEdit && (
           <form onSubmit={addSupplier} noValidate aria-label={t("Add supplier")}
-                className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_2fr_1fr_2fr_auto]">
+                className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_2fr_1fr_2fr_2fr_auto]">
             {field("code", "Code", { placeholder: "KTM-GRAIN" })}
             {field("name", "Name")}
             {field("lead_time_days", t("Lead time (days)"), { inputMode: "numeric" })}
             {field("contact_email", "Email (optional)", { type: "email" })}
+            {field("phone", t("WhatsApp number (optional)"), { inputMode: "tel", placeholder: "98XXXXXXXX" })}
             <Button type="submit" className="sm:mt-6">{t("Add supplier")}</Button>
           </form>
         )}
@@ -133,5 +137,43 @@ export function CatalogSetup({ canEdit, version }: { canEdit: boolean; version: 
         )}
       </section>
     </div>
+  );
+}
+
+/** A supplier's WhatsApp number in the list, with a small editor for managers. */
+function PhoneCell({ supplier, canEdit, onSaved }: { supplier: Supplier; canEdit: boolean; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(supplier.phone ?? "");
+  const [error, setError] = useState<string | null>(null);
+  async function save() {
+    const phone = value.trim();
+    if (phone && !PHONE.test(phone)) return setError(t("Digits only, e.g. 9841234567"));
+    try {
+      await api.patch<Supplier>(`/suppliers/${supplier.id}`, { phone: phone || null });
+      setEditing(false);
+      setError(null);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("Could not save; please try again"));
+    }
+  }
+  if (!editing) {
+    return (
+      <span className="flex items-center gap-2">
+        <span className="text-slate-500">{supplier.phone ?? "—"}</span>
+        {canEdit && <button type="button" className="text-xs font-medium text-brand-600 hover:underline"
+                            onClick={() => setEditing(true)}>{supplier.phone ? t("Edit") : t("Add")}</button>}
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <input aria-label={t("WhatsApp number for {name}", { name: supplier.name })} inputMode="tel" value={value}
+             onChange={(e) => setValue(e.target.value)} placeholder="98XXXXXXXX"
+             className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+      <button type="button" className="text-xs font-medium text-brand-600 hover:underline" onClick={save}>{t("Save")}</button>
+      <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => { setEditing(false); setError(null); }}>{t("Cancel")}</button>
+      {error && <span role="alert" className="w-full text-xs text-red-600">{error}</span>}
+    </span>
   );
 }

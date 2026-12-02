@@ -1,4 +1,4 @@
-"""Purchase orders. The app only creates and tracks them; it never sends orders to suppliers."""
+"""Purchase orders. The app creates and tracks them; it never sends them by itself (the owner sends the PDF or WhatsApp message)."""
 
 from __future__ import annotations
 

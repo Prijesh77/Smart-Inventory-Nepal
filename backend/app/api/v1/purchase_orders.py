@@ -4,7 +4,7 @@ import math
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, require_roles
@@ -15,6 +15,7 @@ from app.schemas.purchasing import (
     ReceiveIn,
 )
 from app.services import purchasing as service
+from app.services.order_pdf import order_pdf
 
 router = APIRouter(prefix="/purchase-orders", tags=["purchase orders"])
 Manager = Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER))]
@@ -30,7 +31,7 @@ def to_out(db: Session, pos: list[PurchaseOrder]) -> list[PurchaseOrderOut]:
             lines.append(LineOut(
                 id=item.id, product_id=item.product_id, sku=product.sku, name=product.name,
                 shelf_code=product.shelf.code if product.shelf else None,
-                shelf_name=product.shelf.name if product.shelf else None,
+                shelf_name=product.shelf.name if product.shelf else None, tracks_expiry=product.tracks_expiry,
                 quantity_ordered=item.quantity_ordered, quantity_received=item.quantity_received,
                 quantity_outstanding=item.quantity_ordered - item.quantity_received, unit_cost=item.unit_cost,
                 line_total=service.line_total(item.quantity_ordered, item.unit_cost),
@@ -85,6 +86,14 @@ def update_order(po_id: int, data: PurchaseOrderUpdate, db: DbSession, _: Manage
              summary="Mark a draft as placed (nothing is sent to the supplier)")
 def submit_order(po_id: int, db: DbSession, _: Manager) -> PurchaseOrderOut:
     return to_out(db, [service.submit(db, po_id)])[0]
+
+
+@router.get("/{po_id}/pdf", summary="The order as a PDF to send to the supplier",
+            responses={200: {"content": {"application/pdf": {}}}})
+def order_as_pdf(po_id: int, db: DbSession) -> Response:
+    po = to_out(db, [service.get(db, po_id)])[0]
+    return Response(order_pdf(db, po), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{po.po_number}.pdf"'})
 
 
 @router.post("/{po_id}/receive", response_model=PurchaseOrderOut,

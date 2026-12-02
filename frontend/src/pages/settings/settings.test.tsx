@@ -62,9 +62,9 @@ describe("policy rules", () => {
   });
 
   it("check a new supplier before sending it", () => {
-    expect(validateSupplier({ code: "KTM-GRAIN", name: "Grain", lead_time_days: "3", contact_email: "" })).toEqual({});
-    const bad = validateSupplier({ code: "KTM GRAIN", name: " ", lead_time_days: "0", contact_email: "nope" });
-    expect(Object.keys(bad).sort()).toEqual(["code", "contact_email", "lead_time_days", "name"]);
+    expect(validateSupplier({ code: "KTM-GRAIN", name: "Grain", lead_time_days: "3", contact_email: "", phone: "9841234567" })).toEqual({});
+    const bad = validateSupplier({ code: "KTM GRAIN", name: " ", lead_time_days: "0", contact_email: "nope", phone: "call me" });
+    expect(Object.keys(bad).sort()).toEqual(["code", "contact_email", "lead_time_days", "name", "phone"]);
   });
 });
 
@@ -157,7 +157,7 @@ describe("SettingsPage", () => {
   it("managers add a supplier and a category", async () => {
     const { calls } = mockFetch(routes("manager", {
       "POST /suppliers": () => ({ status: 201, body: { id: 1, code: "KTM-GRAIN", name: "Grain", lead_time_days: 3,
-        lead_time_sd_days: "0", contact_email: null } }),
+        lead_time_sd_days: "0", contact_email: null, phone: null } }),
       "POST /categories": () => ({ status: 201, body: { id: 1, code: "SNACKS", name: "Snacks" } }),
     }));
     renderLoggedIn(<SettingsPage />, "/settings");
@@ -168,7 +168,7 @@ describe("SettingsPage", () => {
     await userEvent.click(form.getByRole("button", { name: "Add supplier" }));
     expect(await screen.findByText("Supplier KTM-GRAIN added.")).toBeInTheDocument();
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith("/suppliers") && c.init?.method === "POST")!.init!.body)))
-      .toEqual({ code: "ktm-grain", name: "Grain", lead_time_days: 3, contact_email: null });
+      .toEqual({ code: "ktm-grain", name: "Grain", lead_time_days: 3, contact_email: null, phone: null });
 
     await userEvent.type(screen.getByLabelText("New category"), "Snacks");
     await userEvent.click(screen.getByRole("button", { name: "Add category" }));

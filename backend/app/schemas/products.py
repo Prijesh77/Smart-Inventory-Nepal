@@ -26,6 +26,7 @@ class SupplierOut(BaseModel):
     lead_time_days: int
     lead_time_sd_days: Decimal
     contact_email: str | None = None
+    phone: str | None = None
 
 
 CodeStr = Annotated[str, Field(min_length=1, max_length=30, pattern=r"^[A-Za-z0-9_\-]+$",
@@ -98,6 +99,7 @@ class SupplierCreate(BaseModel):
     lead_time_days: int = Field(ge=1, le=365, description="Days from ordering to delivery")
     lead_time_sd_days: Decimal = Field(default=Decimal("0"), ge=0, le=365, decimal_places=2)
     contact_email: str | None = Field(default=None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    phone: str | None = Field(default=None, max_length=30, pattern=r"^\+?[0-9 ()-]{7,30}$", description="Mobile number for WhatsApp, e.g. 98XXXXXXXX")
 
     @field_validator("code", mode="before")
     @classmethod
@@ -119,6 +121,7 @@ class SupplierUpdate(BaseModel):
     lead_time_days: int | None = Field(default=None, ge=1, le=365)
     lead_time_sd_days: Decimal | None = Field(default=None, ge=0, le=365, decimal_places=2)
     contact_email: str | None = Field(default=None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    phone: str | None = Field(default=None, max_length=30, pattern=r"^\+?[0-9 ()-]{7,30}$", description="Mobile number for WhatsApp, e.g. 98XXXXXXXX")
 
 
 class ProductCreate(BaseModel):
@@ -134,6 +137,7 @@ class ProductCreate(BaseModel):
                                        description="Leave empty to use the supplier's lead time")
     min_order_qty: int = Field(default=1, ge=1)
     pack_size: int = Field(default=1, ge=1)
+    tracks_expiry: bool = Field(default=False, description="Record expiry dates when it arrives (dairy, bread...)")
 
     @field_validator("sku", mode="before")   # before: trim/upper-case, then check the pattern
     @classmethod
@@ -161,6 +165,7 @@ class ProductUpdate(BaseModel):
     lead_time_days: int | None = Field(default=None, ge=1, le=365)
     min_order_qty: int | None = Field(default=None, ge=1)
     pack_size: int | None = Field(default=None, ge=1)
+    tracks_expiry: bool | None = None
     is_active: bool | None = None
 
 
@@ -179,6 +184,7 @@ class ProductOut(BaseModel):
     min_order_qty: int
     pack_size: int
     demand_class: str | None
+    tracks_expiry: bool = False
     is_active: bool
     on_hand: int
     created_at: datetime
