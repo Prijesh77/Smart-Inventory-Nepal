@@ -46,6 +46,7 @@ def test_adjustment_updates_balance_and_writes_audit_record(client):
 def test_cannot_go_negative_and_nothing_is_recorded(client):
     response = adjust(client, 1, -11)
     assert response.status_code == 409 and "negative" in response.json()["detail"]
+    assert response.json()["detail"].startswith("FOODS_1_001")          # names the product
     assert stock(client, 1)["on_hand"] == 10
     history = client.get("/api/v1/inventory/transactions", params={"product_id": 1}).json()
     assert history["total"] == 0

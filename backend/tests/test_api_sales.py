@@ -61,8 +61,14 @@ def test_negative_units_correct_a_mistake_and_return_stock(client):
 
 
 def test_selling_more_than_stock_saves_nothing_at_all(client):
-    response = record(client, [(3, 1), (1, 11)])                     # product 3 is fine, product 1 is not
-    assert response.status_code == 409 and "negative" in response.json()["detail"]
+    response = record(client, [(3, 1), (1, 11), (2, 1)])             # product 3 is fine, products 1 and 2 are not
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    # Every short product is named, so the counter staff can fix all of them at once
+    assert "nothing was saved" in detail
+    assert "FOODS_1_001" in detail and "10 on hand, 11 entered" in detail
+    assert "FOODS_1_002" in detail and "0 on hand, 1 entered" in detail
+    assert "HOBBIES_1_001" not in detail
     assert on_hand(client, 1) == 10 and on_hand(client, 3) == 5
     assert client.get("/api/v1/sales").json()["items"] == []
 

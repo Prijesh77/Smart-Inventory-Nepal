@@ -63,8 +63,10 @@ def apply_movement(
         db.flush()
     new_on_hand = balance.on_hand + quantity
     if new_on_hand < 0:
+        product = db.get(Product, product_id)
+        name = f"{product.sku} ({product.name})" if product else f"Product {product_id}"
         raise StockWouldGoNegative(
-            f"Only {balance.on_hand} units on hand; removing {-quantity} would make stock negative")
+            f"{name}: only {balance.on_hand} units on hand; removing {-quantity} would make stock negative")
     balance.on_hand = new_on_hand
     txn = InventoryTransaction(product_id=product_id, txn_type=txn_type, quantity=quantity,
                                balance_after=new_on_hand, reason=reason, purchase_order_id=purchase_order_id,

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, NotFoundError
 from app.models import CalendarDay, DailySales, InventoryBalance, Product, User
 from app.models.enums import TransactionType
-from app.services.inventory import apply_movement
+from app.services.inventory import StockWouldGoNegative, apply_movement
 
 MAX_DAYS_BACK = 60      # older history belongs in an Excel import, and a typo in the year should not move stock
 
@@ -59,6 +59,7 @@ def record_sales(db: Session, *, day: date, items: list[tuple[int, int]], close_
     try:
         is_open = _ensure_calendar_day(db, day)
         products = {p.id: p for p in db.scalars(select(Product).where(Product.id.in_(units_by_product)))}
+        _check_stock(db, products, units_by_product)
         for product_id, units in sorted(units_by_product.items()):
             product = products.get(product_id)
             if product is None:
@@ -86,6 +87,21 @@ def record_sales(db: Session, *, day: date, items: list[tuple[int, int]], close_
         db.rollback()
         raise
     return {**day_summary(db, day), "zero_rows_added": zero_rows}
+
+
+def _check_stock(db: Session, products: dict[int, Product], units_by_product: dict[int, int]) -> None:
+    """Before anything is saved, list every product that does not have enough stock, so all can be fixed at once."""
+    on_hand = dict(db.execute(select(InventoryBalance.product_id, InventoryBalance.on_hand)
+                              .where(InventoryBalance.product_id.in_(list(units_by_product)))).all())
+    short = []
+    for product_id, units in sorted(units_by_product.items(), key=lambda kv: products[kv[0]].sku if kv[0] in products else ""):
+        have = on_hand.get(product_id, 0)
+        if units > 0 and units > have and product_id in products:
+            p = products[product_id]
+            short.append(f"{p.sku} ({p.name}): {have} on hand, {units} entered")
+    if short:
+        raise StockWouldGoNegative("Not enough stock, so nothing was saved. " + "; ".join(short) +
+                                   ". Check the units, or receive the delivery or adjust the stock first.")
 
 
 def _fill_zero_rows(db: Session, day: date, is_open: bool) -> int:
