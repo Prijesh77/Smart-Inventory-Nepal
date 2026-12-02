@@ -14,7 +14,7 @@ import { fmtDate, fmtInt, fmtMoney } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import { PartialDaysNote } from "../../components/SalesCoverageNotes";
 
-interface DraftLine { id: number; sku: string; name: string; units: string }
+interface DraftLine { id: number; sku: string; name: string; units: string; on_hand: number }
 
 /** Today in the user's own time zone, as the API's "YYYY-MM-DD". */
 export function todayIso(now = new Date()): string {
@@ -23,6 +23,8 @@ export function todayIso(now = new Date()): string {
 }
 
 export const validUnits = (text: string) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= 100_000;
+/** More units entered than the shop has in stock (the server would refuse the whole entry). */
+export const overStock = (line: { units: string; on_hand: number }) => validUnits(line.units) && Number(line.units) > line.on_hand;
 
 /**
  * Counter sales for one day. Saving adds the units to that day's sales (what the forecasts learn from)
@@ -44,9 +46,10 @@ export function SalesPage() {
     [day, version],
   );
 
-  function addLine(p: { id: number; sku: string; name: string }) {
+  function addLine(p: { id: number; sku: string; name: string; on_hand: number }) {
     setError(null);
-    setDraft((lines) => lines.some((l) => l.id === p.id) ? lines : [...lines, { ...p, units: "1" }]);
+    setDraft((lines) => lines.some((l) => l.id === p.id) ? lines
+      : [...lines, { id: p.id, sku: p.sku, name: p.name, on_hand: p.on_hand, units: "1" }]);
   }
 
   async function send(body: { items: { product_id: number; units: number }[]; close_day?: boolean }, done: (r: SalesDay) => string) {
@@ -68,6 +71,11 @@ export function SalesPage() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (draft.some((l) => !validUnits(l.units))) return setError(t("Units must be whole numbers of at least 1"));
+    const short = draft.filter(overStock);
+    if (short.length) {
+      return setError(t("Not enough stock for: {items}. Lower the units, or receive the delivery or adjust the stock first.",
+        { items: short.map((l) => t("{sku} ({n} in stock)", { sku: l.sku, n: fmtInt(l.on_hand) })).join(", ") }));
+    }
     const units = draft.reduce((sum, l) => sum + Number(l.units), 0);
     const ok = await send({ items: draft.map((l) => ({ product_id: l.id, units: Number(l.units) })) },
       () => t(draft.length > 1 ? "Recorded {units} units across {n} products. Stock is updated." : "Recorded {units} units across {n} product. Stock is updated.",
@@ -101,21 +109,34 @@ export function SalesPage() {
                 {error && <ErrorMessage message={error} />}
                 {draft.length > 0 && (
                   <ul aria-label={t("Sales to save")} className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                    {draft.map((line) => (
+                    {draft.map((line) => {
+                      const over = overStock(line);
+                      return (
                       <li key={line.id} className="flex items-center gap-3 px-3 py-2">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-slate-800">{line.sku}</p>
-                          <p className="truncate text-xs text-slate-500">{line.name}</p>
+                          <p className="truncate text-xs text-slate-500">
+                            {line.name} ·{" "}
+                            <span className={line.on_hand > 0 ? "text-slate-600" : "font-medium text-red-600"}>
+                              {line.on_hand > 0 ? t("{n} in stock", { n: fmtInt(line.on_hand) }) : t("Out of stock")}
+                            </span>
+                          </p>
+                          {over && line.on_hand > 0 && (
+                            <p role="alert" className="text-xs font-medium text-red-600">
+                              {t("Only {n} in stock", { n: fmtInt(line.on_hand) })}
+                            </p>
+                          )}
                         </div>
                         <input aria-label={t("Units sold, {sku}", { sku: line.sku })} inputMode="numeric" value={line.units}
-                               aria-invalid={!validUnits(line.units)}
+                               aria-invalid={!validUnits(line.units) || over}
                                onChange={(e) => setDraft((ls) => ls.map((l) => l.id === line.id ? { ...l, units: e.target.value.trim() } : l))}
                                className={`w-20 rounded-md border px-2 py-1.5 text-right text-sm tabular-nums ${
-                                 validUnits(line.units) ? "border-slate-300" : "border-red-400"}`} />
+                                 validUnits(line.units) && !over ? "border-slate-300" : "border-red-400"}`} />
                         <Button variant="ghost" aria-label={t("Remove {sku}", { sku: line.sku })}
                                 onClick={() => setDraft((ls) => ls.filter((l) => l.id !== line.id))}>{t("Remove")}</Button>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
                 <Button type="submit" disabled={busy || !day || draft.length === 0}>
