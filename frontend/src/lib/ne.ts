@@ -67,6 +67,12 @@ export const NE: Record<string, string> = {
   "Adjustment": "समायोजन",
   "Return": "फिर्ता",
 
+  // ---- record sales: stock
+  "{n} in stock": "मौज्दातमा {n}",
+  "Only {n} in stock": "मौज्दातमा {n} मात्र",
+  "{sku} ({n} in stock)": "{sku} (मौज्दातमा {n})",
+  "Not enough stock for: {items}. Lower the units, or receive the delivery or adjust the stock first.":
+    "यी सामानको मौज्दात पुग्दैन: {items}। एकाइ घटाउनुहोस्, वा पहिले डेलिभरी प्राप्त गर्नुहोस् वा मौज्दात मिलाउनुहोस्।",
   // ---- login
   "Know what to reorder, how much, and why.": "के अर्डर गर्ने, कति गर्ने र किन गर्ने, थाहा पाउनुहोस्।",
   "Demand forecasts that learn your shop's sales and know Dashain and Tihar":

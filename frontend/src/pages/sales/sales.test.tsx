@@ -14,7 +14,7 @@ function dayOf(overrides: Partial<SalesDay> = {}): SalesDay {
            zero_rows_added: null, ...overrides };
 }
 
-const PRODUCT = { id: 7, sku: "RICE-25KG", name: "Rice 25 kg", unit_cost: "1500.00" };
+const PRODUCT = { id: 7, sku: "RICE-25KG", name: "Rice 25 kg", unit_cost: "1500.00", on_hand: 20 };
 
 function routes(role: "manager" | "viewer" = "manager", extra = {}) {
   return {
@@ -34,6 +34,31 @@ async function pickRice(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("SalesPage", () => {
+  it("shows each product's stock and stops a sale larger than the stock before sending", async () => {
+    const DIYO = { id: 9, sku: "DIYO-12", name: "Clay diyo (pack of 12)", unit_cost: "60.00", on_hand: 0 };
+    const LOW = { ...PRODUCT, on_hand: 3 };
+    const { calls } = mockFetch(routes("manager", {
+      "GET /products": (url: string) => ({ body: { items: [url.includes("diyo") ? DIYO : LOW], total: 1, page: 1, page_size: 8, pages: 1 } }),
+    }));
+    const user = userEvent.setup();
+    renderLoggedIn(<SalesPage />, "/sales");
+    await pickRice(user);
+    expect(await screen.findByText("3 in stock")).toBeInTheDocument();
+    await user.type(screen.getByRole("combobox", { name: "Product" }), "diyo");
+    await user.click(await screen.findByRole("option", { name: /DIYO-12/ }));
+    expect(await screen.findByText("Out of stock")).toBeInTheDocument();
+
+    const units = screen.getByRole("textbox", { name: "Units sold, RICE-25KG" });
+    await user.clear(units);
+    await user.type(units, "5");
+    expect(screen.getByText("Only 3 in stock")).toBeInTheDocument();
+    expect(units).toHaveAttribute("aria-invalid", "true");
+
+    await user.click(screen.getByRole("button", { name: "Save 2 sales" }));
+    expect(await screen.findByText(/Not enough stock for: RICE-25KG \(3 in stock\), DIYO-12 \(0 in stock\)/)).toBeInTheDocument();
+    expect(posted(calls)).toEqual([]);                                 // nothing was sent
+  });
+
   it("saves the units for each picked product and reloads the day", async () => {
     let saved = false;
     const { calls } = mockFetch(routes("manager", {

@@ -10,7 +10,7 @@ import { t } from "../lib/i18n";
 export function ProductPicker({ label, selected, onSelect, supplierId }: {
   label: string;
   selected: { id: number; sku: string } | null;
-  onSelect: (p: { id: number; sku: string; name: string; unit_cost: string | null }) => void;
+  onSelect: (p: { id: number; sku: string; name: string; unit_cost: string | null; on_hand: number }) => void;
   supplierId?: number;           // only offer this supplier's products
 }) {
   const id = useId();
@@ -27,7 +27,7 @@ export function ProductPicker({ label, selected, onSelect, supplierId }: {
   const options = data?.items ?? [];
 
   function choose(p: Product) {
-    onSelect({ id: p.id, sku: p.sku, name: p.name, unit_cost: p.unit_cost });
+    onSelect({ id: p.id, sku: p.sku, name: p.name, unit_cost: p.unit_cost, on_hand: p.on_hand });
     setText("");
     setOpen(false);
   }
